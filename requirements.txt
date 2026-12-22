@@ -1,0 +1,6 @@
+opencv-python>=4.8.0
+numpy>=1.24.0
+Pillow>=10.0.0
+openpyxl>=3.1.0
+# 可选：如需直接读取 iPhone 拍摄的 .HEIC 照片，请保留下一行
+pillow-heif>=0.16.0

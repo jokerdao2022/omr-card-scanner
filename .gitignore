@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.DS_Store
+debug/
+photos/
+照片/
+*.xlsx
+*.csv
+待复核局部拼图.jpg
