@@ -226,20 +226,31 @@ def process_one_card(task):
 
     result["id"] = "".join(id_digits)
 
-    # ---------- 识别 1~N 题 ----------
-    ans_raw = np.zeros((num_questions, 4), dtype=np.float32)
+    # ---------- 识别 1~N 题（抗顶灯反光：盒内像素中位数去印刷字 + 5题分组局部归一化） ----------
+    ans_med = np.zeros((num_questions, 4), dtype=np.float32)
     for q in range(1, num_questions + 1):
         for oi, opt in enumerate("ABCD"):
             cx, cy = cal["ans"][f"{q}_{opt}"]
             x1, x2 = int(round(cx - 10)), int(round(cx + 11))
             y1, y2 = int(round(cy - 5)), int(round(cy + 6))
-            ans_raw[q - 1, oi] = float(dark_G[y1:y2, x1:x2].mean())
+            ans_med[q - 1, oi] = float(np.median(dark_G[y1:y2, x1:x2]))
 
-    ans_blank = float(np.percentile(ans_raw, 30))
-    row_max = ans_raw.max(axis=1)
-    filled_max = row_max[row_max > ans_blank + 25.0]
-    ans_fill = float(np.median(filled_max)) if len(filled_max) >= 3 else (ans_blank + 80.0)
-    ans_norm = (ans_raw - ans_blank) / max(ans_fill - ans_blank, 30.0)
+    ans_blank = float(np.percentile(ans_med, 35))
+    row_max = ans_med.max(axis=1)
+    filled_all = row_max[row_max > ans_blank + 22.0]
+    global_fill = float(np.median(filled_all)) if len(filled_all) >= 3 else (ans_blank + 80.0)
+
+    ans_norm = np.zeros_like(ans_med)
+    for blk in range(0, num_questions, 5):
+        blk_end = min(blk + 5, num_questions)
+        blk_maxes = ans_med[blk:blk_end].max(axis=1)
+        filled_blk = blk_maxes[blk_maxes > ans_blank + 22.0]
+        if len(filled_blk) >= 2:
+            loc_fill = float(np.median(filled_blk))
+            denom = max(min(loc_fill, global_fill) - ans_blank, 45.0)
+        else:
+            denom = max(global_fill - ans_blank, 45.0)
+        ans_norm[blk:blk_end] = (ans_med[blk:blk_end] - ans_blank) / denom
 
     for q in range(1, num_questions + 1):
         row_s = ans_norm[q - 1]
